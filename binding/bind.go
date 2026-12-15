@@ -1,4 +1,4 @@
-package util
+package binding
 
 import (
 	"encoding/json"
@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rambollwong/rainbowferret/types"
-	"github.com/rambollwong/rainbowferret/util"
+	corebinding "github.com/rambollwong/rainbowferret/binding"
+	"github.com/rambollwong/rainbowferret/httperr"
 	"gopkg.in/yaml.v3"
 )
 
@@ -20,7 +20,7 @@ import (
 // like Gin's ShouldBind. It supports application/json, application/xml, text/xml,
 // application/yaml, application/x-yaml, text/yaml, application/x-www-form-urlencoded
 // and multipart/form-data; when Content-Type is missing it falls back to form/query
-// binding. Unsupported media types return a 415 error.
+// Upstream binding types. Unsupported media types return a 415 error.
 //
 // Bind 类似 Gin 的 ShouldBind，根据 Content-Type 头自动将请求绑定到 v，
 // 支持 application/json、application/xml、text/xml、application/yaml、
@@ -38,7 +38,7 @@ func Bind(r *http.Request, v any) error {
 		if err := fillFromValuesAndParams(r, r.Form, v); err != nil {
 			return err
 		}
-		if vv, ok := v.(util.Validator); ok {
+		if vv, ok := v.(corebinding.Validator); ok {
 			return vv.Validate()
 		}
 		return nil
@@ -77,12 +77,12 @@ func Bind(r *http.Request, v any) error {
 		if err := fillFromValuesAndParams(r, r.Form, v); err != nil {
 			return err
 		}
-		if vv, ok := v.(util.Validator); ok {
+		if vv, ok := v.(corebinding.Validator); ok {
 			return vv.Validate()
 		}
 		return nil
 	default:
-		return types.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
+		return httperr.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
 	}
 }
 
@@ -94,7 +94,7 @@ func Bind(r *http.Request, v any) error {
 func DecodeJSON(r *http.Request, v any) error {
 	mediaType := mediaTypeOf(r)
 	if !strings.EqualFold(mediaType, "application/json") {
-		return types.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
+		return httperr.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
 	}
 
 	defer r.Body.Close()
@@ -102,7 +102,7 @@ func DecodeJSON(r *http.Request, v any) error {
 		return fmt.Errorf("decode json: %w", err)
 	}
 
-	if vv, ok := v.(util.Validator); ok {
+	if vv, ok := v.(corebinding.Validator); ok {
 		return vv.Validate()
 	}
 	return nil
@@ -117,15 +117,15 @@ func DecodeXML(r *http.Request, v any) error {
 	mediaType := mediaTypeOf(r)
 	if !strings.EqualFold(mediaType, "application/xml") &&
 		!strings.EqualFold(mediaType, "text/xml") {
-		return types.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
+		return httperr.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
 	}
 
 	defer r.Body.Close()
 	if err := xml.NewDecoder(r.Body).Decode(v); err != nil {
 		return fmt.Errorf("decode xml: %w", err)
 	}
-	// 修复DecodeXML函数中Validator接口引用，应使用util.Validator
-	if vv, ok := v.(util.Validator); ok {
+	// 修复DecodeXML函数中Validator接口引用，应使用corebinding.Validator
+	if vv, ok := v.(corebinding.Validator); ok {
 		return vv.Validate()
 	}
 	return nil
@@ -142,7 +142,7 @@ func DecodeYAML(r *http.Request, v any) error {
 	if !strings.EqualFold(mediaType, "application/yaml") &&
 		!strings.EqualFold(mediaType, "application/x-yaml") &&
 		!strings.EqualFold(mediaType, "text/yaml") {
-		return types.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
+		return httperr.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
 	}
 
 	defer r.Body.Close()
@@ -154,7 +154,7 @@ func DecodeYAML(r *http.Request, v any) error {
 		return fmt.Errorf("decode yaml: %w", err)
 	}
 
-	if vv, ok := v.(util.Validator); ok {
+	if vv, ok := v.(corebinding.Validator); ok {
 		return vv.Validate()
 	}
 	return nil
@@ -165,25 +165,25 @@ func DecodeYAML(r *http.Request, v any) error {
 // otherwise it returns a 415 error. The target v can be a *url.Values,
 // a *map[string][]string, or a pointer to a struct whose fields are filled by the
 // `form` tag (falling back to the field name). When v implements
-// util.FormDecoder, the form data is delegated to its DecodeForm method.
+// corebinding.FormDecoder, the form data is delegated to its DecodeForm method.
 //
 // DecodeForm 将请求体解码为表单数据，仅针对 Content-Type 为
 // application/x-www-form-urlencoded 或 multipart/form-data 的请求，否则返回 415 错误。
 // 目标 v 可以是 *url.Values、*map[string][]string，或指向结构体的指针，
-// 结构体字段按 `form` tag（缺省时按字段名）填充。当 v 实现 util.FormDecoder 时，
+// 结构体字段按 `form` tag（缺省时按字段名）填充。当 v 实现 corebinding.FormDecoder 时，
 // 表单数据委托给它的 DecodeForm 方法处理。
 func DecodeForm(r *http.Request, v any) error {
 	mediaType := mediaTypeOf(r)
 	if !strings.EqualFold(mediaType, "application/x-www-form-urlencoded") &&
 		!strings.EqualFold(mediaType, "multipart/form-data") {
-		return types.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
+		return httperr.UnsupportedMediaType(fmt.Sprintf("unsupported media type: %q", mediaType))
 	}
 
 	if err := parseForm(r, mediaType); err != nil {
 		return err
 	}
 
-	if fd, ok := v.(util.FormDecoder); ok {
+	if fd, ok := v.(corebinding.FormDecoder); ok {
 		if err := fd.DecodeForm(r); err != nil {
 			return err
 		}
@@ -191,7 +191,7 @@ func DecodeForm(r *http.Request, v any) error {
 		return err
 	}
 
-	if vv, ok := v.(util.Validator); ok {
+	if vv, ok := v.(corebinding.Validator); ok {
 		return vv.Validate()
 	}
 	return nil
@@ -225,15 +225,15 @@ func parseForm(r *http.Request, mediaType string) error {
 // data, and the `param` tag for URL parameters. When both a form value and a
 // URL parameter are present for the same field, the URL parameter wins.
 //
-// When the target implements util.FormDecoder its DecodeForm handles the form
-// portion and `form` tag filling is skipped; likewise util.ParamDecoder's
+// When the target implements corebinding.FormDecoder its DecodeForm handles the form
+// portion and `form` tag filling is skipped; likewise corebinding.ParamDecoder's
 // DecodeParam handles the param portion and `param` tag filling is skipped.
 //
 // fillFromValuesAndParams 在一次结构体遍历中同时从解析后的表单值和 URL 参数
 // （路径值和查询字符串）填充目标。结构体字段使用 `form` tag（缺省为字段名）
 // 匹配表单数据，使用 `param` tag 匹配 URL 参数。当同一字段同时存在表单值和
-// URL 参数时，URL 参数优先。实现了 util.FormDecoder 时，表单部分由其
-// DecodeForm 处理并跳过 `form` tag 填充；实现了 util.ParamDecoder 时，
+// URL 参数时，URL 参数优先。实现了 corebinding.FormDecoder 时，表单部分由其
+// DecodeForm 处理并跳过 `form` tag 填充；实现了 corebinding.ParamDecoder 时，
 // 参数部分由其 DecodeParam 处理并跳过 `param` tag 填充。
 func fillFromValuesAndParams(r *http.Request, values url.Values, v any) error {
 	switch dst := v.(type) {
@@ -255,13 +255,13 @@ func fillFromValuesAndParams(r *http.Request, values url.Values, v any) error {
 	}
 
 	skipForm, skipParam := false, false
-	if fd, ok := v.(util.FormDecoder); ok {
+	if fd, ok := v.(corebinding.FormDecoder); ok {
 		if err := fd.DecodeForm(r); err != nil {
 			return err
 		}
 		skipForm = true
 	}
-	if pd, ok := v.(util.ParamDecoder); ok {
+	if pd, ok := v.(corebinding.ParamDecoder); ok {
 		if err := pd.DecodeParam(r); err != nil {
 			return err
 		}
@@ -303,12 +303,12 @@ func fillFromValues(values url.Values, v any) error {
 // values (via `form` tag) and URL parameters (via `param` tag). URL parameters
 // take precedence when both sources provide a value for the same field.
 // skipForm and skipParam disable the respective tag filling, which is how
-// util.FormDecoder / util.ParamDecoder take over their portion.
+// corebinding.FormDecoder / corebinding.ParamDecoder take over their portion.
 //
 // fillStructBoth 一次遍历结构体，同时从表单值（`form` tag）和 URL 参数
 // （`param` tag）填充字段。当同一字段两者都提供值时，URL 参数优先。
-// skipForm 与 skipParam 用于关闭对应的 tag 填充，即 util.FormDecoder /
-// util.ParamDecoder 接管其范畴的方式。
+// skipForm 与 skipParam 用于关闭对应的 tag 填充，即 corebinding.FormDecoder /
+// corebinding.ParamDecoder 接管其范畴的方式。
 func fillStructBoth(rv reflect.Value, values url.Values, r *http.Request, q url.Values, skipForm, skipParam bool) error {
 	rt := rv.Type()
 	for i := 0; i < rv.NumField(); i++ {
@@ -447,14 +447,14 @@ func setScalar(field reflect.Value, s string) error {
 }
 
 // fillFromParams fills struct fields tagged with `param` from URL path values
-// and query parameters. When the target implements util.ParamDecoder the work
+// and query parameters. When the target implements corebinding.ParamDecoder the work
 // is delegated to DecodeParam and `param` tag filling is skipped entirely.
 //
 // fillFromParams 从 URL 路径值和查询参数中填充带 `param` tag 的结构体字段。
-// 当目标实现了 util.ParamDecoder 时，工作委托给 DecodeParam，并完全跳过
+// 当目标实现了 corebinding.ParamDecoder 时，工作委托给 DecodeParam，并完全跳过
 // `param` tag 填充。
 func fillFromParams(r *http.Request, v any) error {
-	if pd, ok := v.(util.ParamDecoder); ok {
+	if pd, ok := v.(corebinding.ParamDecoder); ok {
 		return pd.DecodeParam(r)
 	}
 

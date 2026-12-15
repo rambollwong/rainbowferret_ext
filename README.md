@@ -8,9 +8,9 @@ RainbowFerret ecosystem extension library, aimed at resolving the constraint tha
 go get github.com/rambollwong/rainbowferret_ext@latest
 ```
 
-## util — Request binding
+## binding — Request binding
 
-`util.Bind(r, v)` works like Gin's `ShouldBind` and picks a decoder automatically based on the `Content-Type` header.
+`binding.Bind(r, v)` works like Gin's `ShouldBind` and picks a decoder automatically based on the `Content-Type` header.
 
 | Content-Type | Behavior |
 | --- | --- |
@@ -24,10 +24,10 @@ Rules:
 
 - Struct fields match form values via the `form` tag (field name is the fallback) and URL parameters via the `param` tag (`r.PathValue` first, query string as fallback).
 - The binding target must be a non-nil pointer (a struct or `*url.Values` / `*map[string][]string`).
-- When the target implements `util.Validator` (from the upstream `github.com/rambollwong/rainbowferret/util` package), `Validate()` is called after filling.
-- Unsupported media types return a `types.HTTPError` (HTTP 415).
+- When the target implements `binding.Validator` (from the upstream `github.com/rambollwong/rainbowferret/binding` package), `Validate()` is called after filling.
+- Unsupported media types return an `httperr.HTTPError` (HTTP 415).
 
-The exported decoders can also be used directly: `util.DecodeJSON`, `util.DecodeXML`, `util.DecodeYAML`, `util.DecodeForm`.
+The exported decoders can also be used directly: `binding.DecodeJSON`, `binding.DecodeXML`, `binding.DecodeYAML`, `binding.DecodeForm`.
 
 ```go
 type CreateUserReq struct {
@@ -37,9 +37,9 @@ type CreateUserReq struct {
 
 func createUser(w http.ResponseWriter, r *http.Request) {
     var req CreateUserReq
-    if err := util.Bind(r, &req); err != nil {
+    if err := binding.Bind(r, &req); err != nil {
         status := http.StatusBadRequest
-        if he, ok := err.(*types.HTTPError); ok {
+        if he, ok := err.(*httperr.HTTPError); ok {
             status = he.Code
         }
         http.Error(w, err.Error(), status)
@@ -49,7 +49,7 @@ func createUser(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-> Note: the imported `github.com/rambollwong/rainbowferret/util` is the upstream package; it shares the name `util` with this local package but has a different import path.
+> Note: `github.com/rambollwong/rainbowferret/binding` is the upstream binding package; this module's `binding` package wraps it and adds YAML support.
 
 ## middleware — Middleware
 
@@ -95,13 +95,13 @@ import (
     "time"
 
     "github.com/rambollwong/rainbowferret/ferret"
-    "github.com/rambollwong/rainbowferret/types"
+    "github.com/rambollwong/rainbowferret/httperr"
     "github.com/rambollwong/rainbowlog/level"
     "github.com/rambollwong/rainbowlog/log"
     "github.com/redis/go-redis/v9"
 
-    "rambollwong/rainbowproject/rainbowferret_ext/middleware"
-    "rambollwong/rainbowproject/rainbowferret_ext/util"
+    "github.com/rambollwong/rainbowferret_ext/middleware"
+    "github.com/rambollwong/rainbowferret_ext/binding"
 )
 
 type CreateUserReq struct {
@@ -125,9 +125,9 @@ func main() {
 
     root.Post("/users", func(w http.ResponseWriter, r *http.Request) {
         var req CreateUserReq
-        if err := util.Bind(r, &req); err != nil {
+        if err := binding.Bind(r, &req); err != nil {
             status := http.StatusBadRequest
-            if he, ok := err.(*types.HTTPError); ok {
+            if he, ok := err.(*httperr.HTTPError); ok {
                 status = he.Code
             }
             http.Error(w, err.Error(), status)

@@ -1,4 +1,4 @@
-package util
+package binding
 
 import (
 	"errors"
@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/rambollwong/rainbowferret/types"
+	"github.com/rambollwong/rainbowferret/httperr"
 )
 
 type bindReq struct {
@@ -67,9 +67,9 @@ func TestBindUnsupportedMediaType(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for unsupported media type")
 	}
-	he, ok := err.(*types.HTTPError)
+	he, ok := err.(*httperr.HTTPError)
 	if !ok {
-		t.Fatalf("expected *types.HTTPError, got %T", err)
+		t.Fatalf("expected *httperr.HTTPError, got %T", err)
 	}
 	if he.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("expected 415, got %d", he.Code)
@@ -132,9 +132,9 @@ func TestDecodeFormRejectsNonForm(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for non-form content type")
 	}
-	he, ok := err.(*types.HTTPError)
+	he, ok := err.(*httperr.HTTPError)
 	if !ok {
-		t.Fatalf("expected *types.HTTPError, got %T", err)
+		t.Fatalf("expected *httperr.HTTPError, got %T", err)
 	}
 	if he.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("expected 415, got %d", he.Code)
@@ -164,9 +164,9 @@ func TestDecodeXMLRejectsNonXML(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for non-xml content type")
 	}
-	he, ok := err.(*types.HTTPError)
+	he, ok := err.(*httperr.HTTPError)
 	if !ok {
-		t.Fatalf("expected *types.HTTPError, got %T", err)
+		t.Fatalf("expected *httperr.HTTPError, got %T", err)
 	}
 	if he.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("expected 415, got %d", he.Code)
@@ -196,18 +196,18 @@ func TestDecodeYAMLRejectsNonYAML(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected error for non-yaml content type")
 	}
-	he, ok := err.(*types.HTTPError)
+	he, ok := err.(*httperr.HTTPError)
 	if !ok {
-		t.Fatalf("expected *types.HTTPError, got %T", err)
+		t.Fatalf("expected *httperr.HTTPError, got %T", err)
 	}
 	if he.Code != http.StatusUnsupportedMediaType {
 		t.Fatalf("expected 415, got %d", he.Code)
 	}
 }
 
-// formDecoded implements util.FormDecoder and carries no struct tags.
+// formDecoded implements corebinding.FormDecoder and carries no struct tags.
 //
-// formDecoded 实现 util.FormDecoder，且不带任何结构体 tag。
+// formDecoded 实现 corebinding.FormDecoder，且不带任何结构体 tag。
 type formDecoded struct {
 	Name string
 	Age  string
@@ -245,9 +245,9 @@ func TestDecodeFormWithFormDecoder(t *testing.T) {
 	}
 }
 
-// paramDecoded implements util.ParamDecoder and carries no struct tags.
+// paramDecoded implements corebinding.ParamDecoder and carries no struct tags.
 //
-// paramDecoded 实现 util.ParamDecoder，且不带任何结构体 tag。
+// paramDecoded 实现 corebinding.ParamDecoder，且不带任何结构体 tag。
 type paramDecoded struct {
 	ID string
 }

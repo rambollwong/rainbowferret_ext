@@ -8,9 +8,9 @@ RainbowFerret 生态扩展库，旨在解决原库 `github.com/rambollwong/rainb
 go get github.com/rambollwong/rainbowferret_ext@latest
 ```
 
-## util — 请求绑定
+## binding — 请求绑定
 
-`util.Bind(r, v)` 类似 Gin 的 `ShouldBind`，根据 `Content-Type` 自动选择解码方式。
+`binding.Bind(r, v)` 类似 Gin 的 `ShouldBind`，根据 `Content-Type` 自动选择解码方式。
 
 | Content-Type | 行为 |
 | --- | --- |
@@ -24,10 +24,10 @@ go get github.com/rambollwong/rainbowferret_ext@latest
 
 - 结构体字段用 `form` tag 匹配表单字段（缺省用字段名）；用 `param` tag 匹配 URL 参数（`r.PathValue` 优先，查询串回退）。
 - 绑定目标必须是非 nil 指针（结构体或 `*url.Values` / `*map[string][]string`）。
-- 目标实现 `util.Validator`（上游 `github.com/rambollwong/rainbowferret/util`）时，填充后自动调用 `Validate()`。
-- 不支持的媒体类型返回 `types.HTTPError`（HTTP 415）。
+- 目标实现 `binding.Validator`（上游 `github.com/rambollwong/rainbowferret/binding`）时，填充后自动调用 `Validate()`。
+- 不支持的媒体类型返回 `httperr.HTTPError`（HTTP 415）。
 
-也可以直接使用导出的解码函数：`util.DecodeJSON`、`util.DecodeXML`、`util.DecodeYAML`、`util.DecodeForm`。
+也可以直接使用导出的解码函数：`binding.DecodeJSON`、`binding.DecodeXML`、`binding.DecodeYAML`、`binding.DecodeForm`。
 
 ```go
 type CreateUserReq struct {
@@ -37,9 +37,9 @@ type CreateUserReq struct {
 
 func createUser(w http.ResponseWriter, r *http.Request) {
     var req CreateUserReq
-    if err := util.Bind(r, &req); err != nil {
+    if err := binding.Bind(r, &req); err != nil {
         status := http.StatusBadRequest
-        if he, ok := err.(*types.HTTPError); ok {
+        if he, ok := err.(*httperr.HTTPError); ok {
             status = he.Code
         }
         http.Error(w, err.Error(), status)
@@ -49,7 +49,7 @@ func createUser(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
-> 注意：本包导入的 `github.com/rambollwong/rainbowferret/util` 是上游包，与本地 `util` 包同名但不同路径。
+> 注意：`github.com/rambollwong/rainbowferret/binding` 是上游绑定包；本模块的 `binding` 包在其基础上增加了 YAML 支持。
 
 ## middleware — 中间件
 
@@ -95,13 +95,13 @@ import (
     "time"
 
     "github.com/rambollwong/rainbowferret/ferret"
-    "github.com/rambollwong/rainbowferret/types"
+    "github.com/rambollwong/rainbowferret/httperr"
     "github.com/rambollwong/rainbowlog/level"
     "github.com/rambollwong/rainbowlog/log"
     "github.com/redis/go-redis/v9"
 
-    "rambollwong/rainbowproject/rainbowferret_ext/middleware"
-    "rambollwong/rainbowproject/rainbowferret_ext/util"
+    "github.com/rambollwong/rainbowferret_ext/middleware"
+    "github.com/rambollwong/rainbowferret_ext/binding"
 )
 
 type CreateUserReq struct {
@@ -125,9 +125,9 @@ func main() {
 
     root.Post("/users", func(w http.ResponseWriter, r *http.Request) {
         var req CreateUserReq
-        if err := util.Bind(r, &req); err != nil {
+        if err := binding.Bind(r, &req); err != nil {
             status := http.StatusBadRequest
-            if he, ok := err.(*types.HTTPError); ok {
+            if he, ok := err.(*httperr.HTTPError); ok {
                 status = he.Code
             }
             http.Error(w, err.Error(), status)
